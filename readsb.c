@@ -235,6 +235,9 @@ static void configSetDefaults(void) {
     Modes.trackExpireJaero = TRACK_EXPIRE_JAERO;
 
     Modes.fixDF = 1;
+    Modes.demod_2400x = 1;
+    Modes.coherent = 1;
+    Modes.coherent_repair = 1;
 
     sdrInitConfig();
 
@@ -356,7 +359,7 @@ static void modesInit(void) {
 
     if (!Modes.net_only) {
         for (int i = 0; i < MODES_MAG_BUFFERS; ++i) {
-            size_t alloc = (Modes.sdr_buf_samples + Modes.trailing_samples) * sizeof (uint16_t);
+            size_t alloc = (Modes.sdr_buf_samples + Modes.trailing_samples) * MAGBUF_VALUES_PER_SAMPLE * sizeof (uint16_t);
             if ((Modes.mag_buffers[i].data = cmalloc(alloc)) == NULL) {
                 fprintf(stderr, "Out of memory allocating magnitude buffer.\n");
                 exit(1);
@@ -1068,9 +1071,15 @@ static void *decodeEntryPoint(void *arg) {
 
             if (buf) {
                 start_cpu_timing(&start_time);
-                demodulate2400(buf);
-                if (Modes.mode_ac) {
-                    demodulate2400AC(buf);
+                if (Modes.demod_2400x) {
+                    demodulate2400x(buf);
+                    if (Modes.mode_ac)
+                        demodulate2400xAC(buf);
+                } else {
+                    demodulate2400(buf);
+                    if (Modes.mode_ac) {
+                        demodulate2400AC(buf);
+                    }
                 }
 
                 gainStatistics(buf);
@@ -1722,6 +1731,15 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
             break;
         case OptNoFixDf:
             Modes.fixDF = 0;
+            break;
+        case OptNoDemod2400x:
+            Modes.demod_2400x = 0;
+            break;
+        case OptNoCoherent:
+            Modes.coherent = 0;
+            break;
+        case OptNoSoftFix:
+            Modes.coherent_repair = 0;
             break;
         case OptRaw:
             Modes.raw = 1;

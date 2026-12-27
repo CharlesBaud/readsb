@@ -92,6 +92,17 @@ void display_stats(struct stats *st) {
         printf("    %u accepted with correct CRC\n", st->demod_accepted[0]);
         for (j = 1; j <= Modes.nfix_crc; ++j)
             printf("    %u accepted with %d-bit error repaired\n", st->demod_accepted[j], j);
+        if (Modes.demod_2400x && Modes.coherent) {
+            printf("  %u coherent decodes tried\n", st->demod_coherent_tried);
+            printf("    %u with a coherent carrier\n", st->demod_coherent_coherent);
+            printf("    %u rescued (included in accepted above)\n", st->demod_coherent_rescued);
+            if (Modes.coherent_repair) {
+                printf("      %u after soft-decision repair\n", st->demod_coherent_repaired);
+                printf("  %u soft-decision repairs from the magnitude bits\n", st->demod_magnitude_repaired);
+                printf("  %u soft-decision repairs assuming a tracked aircraft\n", st->demod_apriori_repaired);
+                printf("  %u weak-bit repairs of address/parity replies\n", st->demod_ap_repaired);
+            }
+        }
 
         if (st->noise_power_sum > 0 && st->noise_power_count > 0) {
             printf("  %.1f dBFS noise power\n",
@@ -288,6 +299,13 @@ void add_stats(const struct stats *st1, const struct stats *st2, struct stats *t
     target->demod_rejected_unknown_icao = st1->demod_rejected_unknown_icao + st2->demod_rejected_unknown_icao;
     for (i = 0; i < MODES_MAX_BITERRORS + 1; ++i)
         target->demod_accepted[i] = st1->demod_accepted[i] + st2->demod_accepted[i];
+    target->demod_coherent_tried = st1->demod_coherent_tried + st2->demod_coherent_tried;
+    target->demod_coherent_coherent = st1->demod_coherent_coherent + st2->demod_coherent_coherent;
+    target->demod_coherent_rescued = st1->demod_coherent_rescued + st2->demod_coherent_rescued;
+    target->demod_coherent_repaired = st1->demod_coherent_repaired + st2->demod_coherent_repaired;
+    target->demod_magnitude_repaired = st1->demod_magnitude_repaired + st2->demod_magnitude_repaired;
+    target->demod_apriori_repaired = st1->demod_apriori_repaired + st2->demod_apriori_repaired;
+    target->demod_ap_repaired = st1->demod_ap_repaired + st2->demod_ap_repaired;
     target->demod_modeac = st1->demod_modeac + st2->demod_modeac;
 
     for (int i = 0; i < 5; i++) {

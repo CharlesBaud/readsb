@@ -63,6 +63,14 @@ struct stats
   uint32_t demod_rejected_bad;
   uint32_t demod_rejected_unknown_icao;
   uint32_t demod_accepted[MODES_MAX_BITERRORS + 1];
+  // DEMOD_2400X coherent second pass; rescued frames are also in demod_accepted
+  uint32_t demod_coherent_tried;
+  uint32_t demod_coherent_coherent;
+  uint32_t demod_coherent_rescued;
+  uint32_t demod_coherent_repaired;
+  uint32_t demod_magnitude_repaired;
+  uint32_t demod_apriori_repaired;
+  uint32_t demod_ap_repaired;
   uint32_t demod_preamblePhase[5];
   uint32_t demod_bestPhase[5];
   uint64_t samples_processed;

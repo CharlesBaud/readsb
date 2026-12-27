@@ -483,7 +483,14 @@ static inline void munmap_or_exit(void *ptr, size_t size, const char *file, int 
 #include "anet.h"
 #include "net_io.h"
 #include "crc.h"
+#include "dsp/generated/starch.h"
+
+// Values stored per sample in mag_buf.data: 1 (magnitudes) or, for the DEMOD_2400X
+// demodulator, 2 (interleaved I,Q)
+#define MAGBUF_VALUES_PER_SAMPLE (Modes.demod_2400x ? 2 : 1)
+#define magbuf_sample(buf, n) (&(buf)->data[(size_t) (n) * MAGBUF_VALUES_PER_SAMPLE])
 #include "demod_2400.h"
+#include "demod_2400x.h"
 #include "stats.h"
 #include "cpr.h"
 #include "icao_filter.h"
@@ -723,6 +730,9 @@ struct _Modes
     // Configuration
     int8_t nfix_crc; // Number of crc bit error(s) to correct
     int8_t fixDF; // fix message type single bit errors that become DF17
+    int8_t demod_2400x; // DEMOD_2400X build: use the DEMOD_2400X demodulator (else the stock one)
+    int8_t coherent; // DEMOD_2400X_COHERENT build: run the coherent second pass
+    int8_t coherent_repair; // DEMOD_2400X_COHERENT build: soft-decision repair
     int8_t check_crc; // Only display messages with good CRC
     int8_t raw; // Raw output format
     int8_t mode_ac; // Enable decoding of SSR Modes A & C
@@ -1280,6 +1290,9 @@ enum {
     OptFix,
     OptNoFix,
     OptNoFixDf,
+    OptNoDemod2400x,
+    OptNoCoherent,
+    OptNoSoftFix,
     OptAggressive,
     OptMlat,
     OptAutoExit,

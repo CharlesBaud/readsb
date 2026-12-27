@@ -209,9 +209,9 @@ void ifileRun() {
 
         // Copy trailing data from last block (or reset if not valid)
         if (lastbuf->length >= Modes.trailing_samples) {
-            memcpy(outbuf->data, lastbuf->data + lastbuf->length, Modes.trailing_samples * sizeof (uint16_t));
+            memcpy(outbuf->data, magbuf_sample(lastbuf, lastbuf->length), Modes.trailing_samples * MAGBUF_VALUES_PER_SAMPLE * sizeof (uint16_t));
         } else {
-            memset(outbuf->data, 0, Modes.trailing_samples * sizeof (uint16_t));
+            memset(outbuf->data, 0, Modes.trailing_samples * MAGBUF_VALUES_PER_SAMPLE * sizeof (uint16_t));
         }
 
         // Get the system time for the start of this block
@@ -241,7 +241,7 @@ void ifileRun() {
         sampleCounter += slen;
 
         // Convert the new data
-        ifile.converter(ifile.readbuf, &outbuf->data[Modes.trailing_samples], slen, ifile.converter_state, &outbuf->mean_level, &outbuf->mean_power);
+        ifile.converter(ifile.readbuf, magbuf_sample(outbuf, Modes.trailing_samples), slen, ifile.converter_state, &outbuf->mean_level, &outbuf->mean_power);
 
         if (ifile.throttle || Modes.interactive) {
             // Wait until we are allowed to release this buffer to the main thread

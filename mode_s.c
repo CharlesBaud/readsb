@@ -796,9 +796,12 @@ int decodeModesMessage(struct modesMessage *mm) {
             mm->airground = AG_UNCERTAIN;
     }
 
+    // DEMOD_2400X (from dump1090x): any accepted DF11/DF17 also refreshes an address that
+    // is already listed, so an aircraft whose frames all need correcting does not expire
+    // while it is heard
     if (mm->decodeResult == 0
-            && !mm->correctedbits
-            && (mm->msgtype == 17 || (mm->msgtype == 11 && mm->IID == 0))
+            && ((!mm->correctedbits && (mm->msgtype == 17 || (mm->msgtype == 11 && mm->IID == 0)))
+                || (Modes.demod_2400x && (mm->msgtype == 11 || mm->msgtype == 17) && icaoFilterTest(mm->addr)))
        )
     {
         // No CRC errors seen, and either it was an DF17 extended squitter

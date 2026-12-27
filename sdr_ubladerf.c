@@ -374,9 +374,9 @@ static void *handle_bladerf_samples(struct bladerf *dev,
 
     // Copy trailing data from last block (or reset if not valid)
     if (outbuf->dropped == 0) {
-        memcpy(outbuf->data, lastbuf->data + lastbuf->length, Modes.trailing_samples * sizeof (uint16_t));
+        memcpy(outbuf->data, magbuf_sample(lastbuf, lastbuf->length), Modes.trailing_samples * MAGBUF_VALUES_PER_SAMPLE * sizeof (uint16_t));
     } else {
-        memset(outbuf->data, 0, Modes.trailing_samples * sizeof (uint16_t));
+        memset(outbuf->data, 0, Modes.trailing_samples * MAGBUF_VALUES_PER_SAMPLE * sizeof (uint16_t));
     }
 
     // start handling metadata blocks
@@ -437,7 +437,7 @@ static void *handle_bladerf_samples(struct bladerf *dev,
 
         // Convert a block of data
         double mean_level, mean_power;
-        uBladeRF.converter(sample_data, &outbuf->data[Modes.trailing_samples + outbuf->length], samples_per_block, uBladeRF.converter_state, &mean_level, &mean_power);
+        uBladeRF.converter(sample_data, magbuf_sample(outbuf, Modes.trailing_samples + outbuf->length), samples_per_block, uBladeRF.converter_state, &mean_level, &mean_power);
         outbuf->length += samples_per_block;
         outbuf->mean_level += mean_level;
         outbuf->mean_power += mean_power;

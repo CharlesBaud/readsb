@@ -182,6 +182,39 @@ ifneq ($(shell cat .version 2>/dev/null),prefix $(READSB_VERSION))
 	@(echo 'prefix $(READSB_VERSION)' >.version &)
 endif
 
+##
+## DEMOD_2400X (from dump1090x): demodulator and starch (runtime DSP code selection)
+##
+
+CFLAGS += -I. -DDEMOD_2400X -DUSE_MAGNITUDE -DDEMOD_2400X_COHERENT
+ARCH ?= $(shell uname -m)
+ifeq ($(ARCH),x86_64)
+  STARCH_MIX := x86
+  CFLAGS += -DSTARCH_MIX_X86
+else ifeq ($(ARCH),amd64)
+  STARCH_MIX := x86
+  CFLAGS += -DSTARCH_MIX_X86
+else ifeq ($(findstring aarch,$(ARCH)),aarch)
+  STARCH_MIX := aarch64
+  CFLAGS += -DSTARCH_MIX_AARCH64
+else ifeq ($(findstring arm64,$(ARCH)),arm64)
+  STARCH_MIX := aarch64
+  CFLAGS += -DSTARCH_MIX_AARCH64
+else ifeq ($(findstring arm,$(ARCH)),arm)
+  STARCH_MIX := arm
+  CFLAGS += -DSTARCH_MIX_ARM
+else
+  STARCH_MIX := generic
+  CFLAGS += -DSTARCH_MIX_GENERIC
+endif
+STARCH_COMPILE = $(CC) $(CFLAGS) -c
+include dsp/generated/makefile.$(STARCH_MIX)
+$(STARCH_OBJS) $(STARCH_BENCHMARK_OBJ): $(wildcard dsp/helpers/*.h)
+DEMOD_2400X_OBJ = demod_2400x.o demod_2400x_score.o demod_2400x_coherent.o cpu.o dsp/helpers/tables.o $(STARCH_OBJS)
+
+starch-benchmark: cpu.o dsp/helpers/tables.o $(STARCH_OBJS) $(STARCH_BENCHMARK_OBJ)
+	$(CC) -g -o $@ $^ $(LDFLAGS) -lm
+
 readsb.o: readsb.c *.h .version
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -192,7 +225,7 @@ readsb: readsb.o argp.o anet.o interactive.o mode_ac.o mode_s.o comm_b.o json_ou
 	uat2esnt/uat2esnt.o uat2esnt/uat_decode.o \
 	stats.o cpr.o icao_filter.o track.o util.o fasthash.o convert.o sdr_ifile.o sdr_beast.o sdr.o ais_charset.o \
 	globe_index.o geomag.o receiver.o aircraft.o api.o threadpool.o \
-	$(SDR_OBJ) $(COMPAT)
+	$(SDR_OBJ) $(COMPAT) $(DEMOD_2400X_OBJ)
 	$(CC) -o $@ $^ $(LDFLAGS) $(LIBS) $(LIBS_SDR) $(OPTIMIZE)
 
 viewadsb: readsb

@@ -24,6 +24,7 @@
 #include "readsb.h"
 
 struct converter_state {
+    int32_t dc_offset[2]; // DEMOD_2400X I/Q converters: DC filter state (I, Q)
     float dc_a;
     float dc_b;
     float z1_I;
@@ -31,6 +32,31 @@ struct converter_state {
 };
 
 static uint16_t *uc8_lookup;
+
+// DEMOD_2400X (the default; --no-demod2400x selects the stock demodulator): these
+// converters output interleaved signed I,Q at 12-bit scale (-2048..+2047) into the
+// buffer (stored as uint16_t), instead of magnitudes, and remove DC. They give no
+// mean level
+static void convert_iq_uc8(void *iq_data, uint16_t *mag_data, unsigned nsamples,
+        struct converter_state *state, double *out_mean_level, double *out_mean_power) {
+    starch_iqdata_conv_uc8((const uc8_t *) iq_data, mag_data, nsamples, state->dc_offset, state->dc_offset, out_mean_power);
+    if (out_mean_level)
+        *out_mean_level = 0;
+}
+
+static void convert_iq_sc16(void *iq_data, uint16_t *mag_data, unsigned nsamples,
+        struct converter_state *state, double *out_mean_level, double *out_mean_power) {
+    starch_iqdata_conv_sc16((const sc16_t *) iq_data, mag_data, nsamples, state->dc_offset, state->dc_offset, out_mean_power);
+    if (out_mean_level)
+        *out_mean_level = 0;
+}
+
+static void convert_iq_sc16q11(void *iq_data, uint16_t *mag_data, unsigned nsamples,
+        struct converter_state *state, double *out_mean_level, double *out_mean_power) {
+    starch_iqdata_conv_sc16q11((const sc16_t *) iq_data, mag_data, nsamples, state->dc_offset, state->dc_offset, out_mean_power);
+    if (out_mean_level)
+        *out_mean_level = 0;
+}
 
 static bool init_uc8_lookup() {
     if (uc8_lookup)
@@ -445,6 +471,27 @@ iq_convert_fn init_converter(input_format_t format,
         int filter_dc,
         struct converter_state **out_state) {
     int i;
+
+    if (Modes.demod_2400x) {
+        if (!(*out_state = cmalloc(sizeof (struct converter_state)))) {
+            fprintf(stderr, "can't allocate converter state\n");
+            return NULL;
+        }
+        memset(*out_state, 0, sizeof (struct converter_state));
+        switch (format) {
+        case INPUT_UC8:
+            return convert_iq_uc8;
+        case INPUT_SC16:
+            return convert_iq_sc16;
+        case INPUT_SC16Q11:
+            return convert_iq_sc16q11;
+        default:
+            fprintf(stderr, "no suitable converter for format=%d\n", format);
+            free(*out_state);
+            *out_state = NULL;
+            return NULL;
+        }
+    }
 
     for (i = 0; converters_table[i].fn; ++i) {
         if (converters_table[i].format != format)
