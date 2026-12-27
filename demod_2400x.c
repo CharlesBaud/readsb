@@ -991,6 +991,35 @@ void demodulate2400xAC(struct mag_buf *m)
    demodulate2400AC(&c);
 }
 
+// readsb: the counts its automatic gain works from (gainStatistics()), over the same
+// windows and with the same thresholds as demodulate2400(): windows of half a short
+// message whose mean magnitude is near full scale, or below the two noise levels.
+// The buffer holds I/Q here, so the magnitudes are worked out first, a piece at a time
+static void gainCounts(struct mag_buf *m)
+{
+    enum { WINDOW = MODES_SHORT_MSG_SAMPLES / 2, PIECE = 32 };
+    const uint32_t loud = Modes.loudThreshold * Modes.loudThreshold * WINDOW;
+    const uint32_t low = Modes.noiseLowThreshold * Modes.noiseLowThreshold * WINDOW;
+    const uint32_t high = Modes.noiseHighThreshold * Modes.noiseHighThreshold * WINDOW;
+    const sc16_t *iq = (const sc16_t *) m->data;
+    uint16_t mb[PIECE * WINDOW];
+
+    m->loudEvents = m->noiseLowSamples = m->noiseHighSamples = 0;
+    for (unsigned at = 0; at + WINDOW <= m->length; ) {
+        const unsigned windows = MIN((m->length - at) / WINDOW, (unsigned) PIECE);
+        starch_magnitude_sc16q11(iq + at, mb, windows * WINDOW);
+        for (unsigned w = 0; w < windows; w++) {
+            uint32_t sum = 0;
+            for (unsigned i = 0; i < WINDOW; i++)
+                sum += mb[w * WINDOW + i];
+            m->loudEvents += sum > loud;
+            m->noiseLowSamples += WINDOW * (sum < low);
+            m->noiseHighSamples += WINDOW * (sum < high);
+        }
+        at += windows * WINDOW;
+    }
+}
+
 // readsb: one buffer is Modes.trailing_samples of overlap, then mag->length new samples
 void demodulate2400x(struct mag_buf *m)
 {
@@ -1004,6 +1033,8 @@ void demodulate2400x(struct mag_buf *m)
        .flags = m->dropped ? MAGBUF_DISCONTINUOUS : 0,
        .mean_power = m->mean_power,
    };
+   if (Modes.autoGain)
+       gainCounts(m);
    demodulate2400xBuf(&x);
    netDrainMessageBuffers();    // as readsb's demodulator: hand this buffer's messages on now
 }
